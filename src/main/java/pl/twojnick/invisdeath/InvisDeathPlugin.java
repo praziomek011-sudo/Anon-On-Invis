@@ -1,6 +1,8 @@
 package pl.twojnick.invisdeath;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.Style;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -9,13 +11,16 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
 public class InvisDeathPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        // Rejestrujemy nasłuchiwacz zdarzeń
         getServer().getPluginManager().registerEvents(this, this);
-        getLogger().info("InvisDeath włączony!");
+        getLogger().info("InvisDeath włączony! Efekt obfuskacji aktywny.");
     }
 
     @EventHandler
@@ -23,31 +28,63 @@ public class InvisDeathPlugin extends JavaPlugin implements Listener {
         Player victim = event.getEntity();
         Player killer = victim.getKiller();
 
-        // Sprawdzamy, kto ma aktywny efekt niewidzialności
         boolean victimIsInvisible = victim.hasPotionEffect(PotionEffectType.INVISIBILITY);
         boolean killerIsInvisible = killer != null && killer.hasPotionEffect(PotionEffectType.INVISIBILITY);
 
-        // Jeśli nikt nie jest niewidzialny, nic nie zmieniamy
         if (!victimIsInvisible && !killerIsInvisible) {
             return;
         }
 
-        // Pobieramy oryginalną wiadomość o śmierci jako czysty tekst
         Component originalComponent = event.deathMessage();
         if (originalComponent == null) {
             return;
         }
+
+        // Zachowujemy oryginalny styl (kolor, pogrubienie itp.)
+        Style originalStyle = originalComponent.style();
+
+        // Pobieramy czysty tekst wiadomości
         String message = PlainTextComponentSerializer.plainText().serialize(originalComponent);
 
-        // Podmieniamy nazwy w zależności od tego, kto był niewidzialny
+        // Lista nazw do ukrycia
+        List<String> namesToHide = new ArrayList<>();
         if (victimIsInvisible) {
-            message = message.replace(victim.getName(), "???");
+            namesToHide.add(victim.getName());
         }
         if (killerIsInvisible) {
-            message = message.replace(killer.getName(), "???");
+            namesToHide.add(killer.getName());
         }
 
-        // Ustawiamy zmodyfikowaną wiadomość
-        event.deathMessage(Component.text(message));
+        // Budujemy nową wiadomość z obfuskacyjnymi znaczkami
+        Component newMessage = createObfuscatedMessage(message, namesToHide, originalStyle);
+        event.deathMessage(newMessage);
+    }
+
+    /**
+     * Zamienia podane nazwy na obfuskacyjne komponenty (migające znaczki).
+     */
+    private Component createObfuscatedMessage(String message, List<String> namesToHide, Style originalStyle) {
+        String token = "%%INVIS%%";
+        for (String name : namesToHide) {
+            message = message.replace(name, token);
+        }
+
+        String[] parts = message.split(Pattern.quote(token), -1);
+        Component result = Component.empty();
+
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                // Wstawiamy obfuskacyjny placeholder – to daje efekt ciągle zmieniających się znaków
+                result = result.append(
+                        Component.text("???")
+                                .decorate(TextDecoration.OBFUSCATED)
+                                .style(originalStyle)
+                );
+            }
+            if (!parts[i].isEmpty()) {
+                result = result.append(Component.text(parts[i]).style(originalStyle));
+            }
+        }
+        return result;
     }
 }
