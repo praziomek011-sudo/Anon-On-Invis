@@ -3,6 +3,7 @@ package pl.twojnick.invisdeath;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.Style;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -35,16 +36,11 @@ public class InvisDeathPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        Component originalComponent = event.deathMessage();
-        if (originalComponent == null) {
+        // Pobieramy oryginalną wiadomość jako String (Spigot API)
+        String originalMessage = event.getDeathMessage();
+        if (originalMessage == null) {
             return;
         }
-
-        // Zachowujemy oryginalny styl (kolor, pogrubienie itp.)
-        Style originalStyle = originalComponent.style();
-
-        // Pobieramy czysty tekst wiadomości
-        String message = PlainTextComponentSerializer.plainText().serialize(originalComponent);
 
         // Lista nazw do ukrycia
         List<String> namesToHide = new ArrayList<>();
@@ -55,15 +51,21 @@ public class InvisDeathPlugin extends JavaPlugin implements Listener {
             namesToHide.add(killer.getName());
         }
 
-        // Budujemy nową wiadomość z obfuskacyjnymi znaczkami
-        Component newMessage = createObfuscatedMessage(message, namesToHide, originalStyle);
-        event.deathMessage(newMessage);
+        // Budujemy nową wiadomość jako Component (z obfuskacją)
+        Component newComponent = createObfuscatedComponent(originalMessage, namesToHide);
+
+        // Serializujemy Component do Stringa z sekwencjami §k (Legacy)
+        String newMessage = LegacyComponentSerializer.legacySection().serialize(newComponent);
+
+        // Ustawiamy zmodyfikowaną wiadomość (Spigot API)
+        event.setDeathMessage(newMessage);
     }
 
     /**
-     * Zamienia podane nazwy na obfuskacyjne komponenty (migające znaczki).
+     * Zamienia podane nazwy na obfuskacyjne komponenty (migające znaczki)
+     * i zwraca całość jako Component.
      */
-    private Component createObfuscatedMessage(String message, List<String> namesToHide, Style originalStyle) {
+    private Component createObfuscatedComponent(String message, List<String> namesToHide) {
         String token = "%%INVIS%%";
         for (String name : namesToHide) {
             message = message.replace(name, token);
@@ -74,15 +76,14 @@ public class InvisDeathPlugin extends JavaPlugin implements Listener {
 
         for (int i = 0; i < parts.length; i++) {
             if (i > 0) {
-                // Wstawiamy obfuskacyjny placeholder – to daje efekt ciągle zmieniających się znaków
+                // Obfuskacyjny placeholder – daje efekt ciągle zmieniających się znaków
                 result = result.append(
                         Component.text("???")
                                 .decorate(TextDecoration.OBFUSCATED)
-                                .style(originalStyle)
                 );
             }
             if (!parts[i].isEmpty()) {
-                result = result.append(Component.text(parts[i]).style(originalStyle));
+                result = result.append(Component.text(parts[i]));
             }
         }
         return result;
