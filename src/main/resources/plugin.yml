@@ -1,6 +1,6 @@
 name: InvisDeath
-version: 1.0
+version: '${version}'
 main: pl.twojnick.invisdeath.InvisDeathPlugin
 api-version: '1.20'
-description: Ukrywa tożsamość niewidzialnych graczy w wiadomościach o śmierci.
+description: Ukrywa tożsamość niewidzialnych graczy w wiadomościach o śmierci (efekt obfuskacji).
 author: TwojNick
